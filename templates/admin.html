@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | Vending Premium</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <header>
+        <div class="logo">🔐 Admin Dashboard</div>
+        <div class="nav-actions">
+            <button class="btn btn-outline" onclick="window.location.href='/'">🏠 Customer View</button>
+            <button class="btn btn-primary" onclick="logout()">Logout</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="glass-card animate-fade-in" style="margin-bottom: 2rem;">
+            <h2 style="margin-bottom: 1.5rem;">Inventory Management</h2>
+            <div id="items-table-container">
+                <!-- Items table will be injected here -->
+            </div>
+            <button class="btn btn-primary" style="margin-top: 1.5rem;" onclick="showAddModal()">+ Add New Item</button>
+        </div>
+
+        <div class="glass-card animate-fade-in">
+            <h2 style="margin-bottom: 1.5rem;">Admin Login Register</h2>
+            <div id="logs-table-container">
+                <!-- Login logs will be injected here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Add Item Modal -->
+    <div class="modal-overlay" id="add-item-modal">
+        <div class="glass-card modal">
+            <h2 style="margin-bottom: 1.5rem;">Add New Item</h2>
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Name</label>
+                <input type="text" id="new-name"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Category</label>
+                <input type="text" id="new-category"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+                <div style="flex: 1;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Price (Rs)</label>
+                    <input type="number" id="new-price"
+                        style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Quantity</label>
+                    <input type="number" id="new-qty"
+                        style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <button class="btn btn-outline" onclick="closeModal('add-item-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="submitItem()">Save Item</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Item Modal -->
+    <div class="modal-overlay" id="edit-item-modal">
+        <div class="glass-card modal">
+            <h2 style="margin-bottom: 1.5rem;">Edit Item</h2>
+            <input type="hidden" id="edit-id">
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Name</label>
+                <input type="text" id="edit-name"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Category</label>
+                <input type="text" id="edit-category"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem;">
+                <div style="flex: 1;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Price (Rs)</label>
+                    <input type="number" id="edit-price"
+                        style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Quantity</label>
+                    <input type="number" id="edit-qty"
+                        style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                </div>
+            </div>
+            <div style="text-align: right;">
+                <button class="btn btn-outline" onclick="closeModal('edit-item-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="submitEdit()">Update Item</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Popup -->
+    <div class="modal-overlay" id="popup-modal">
+        <div class="glass-card modal animate-pop-in popup-modal" id="popup-content">
+            <div class="popup-header" id="popup-title"></div>
+            <div class="popup-body" id="popup-message"></div>
+            <div style="text-align: right;">
+                <button class="btn btn-primary" onclick="closeModal('popup-modal')">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function showPopup(title, message, type = 'success') {
+            const modal = document.getElementById('popup-modal');
+            const content = document.getElementById('popup-content');
+            const titleEl = document.getElementById('popup-title');
+            const messageEl = document.getElementById('popup-message');
+
+            titleEl.innerText = title;
+            messageEl.innerText = message;
+
+            content.className = `glass-card modal animate-pop-in popup-modal popup-${type}`;
+            modal.style.display = 'flex';
+        }
+
+        async function loadAdminData() {
+            try {
+                const itemsRes = await fetch('/api/items');
+                const items = await itemsRes.json();
+                renderItems(items);
+
+                const logsRes = await fetch('/api/admin/login_logs');
+                const logs = await logsRes.json();
+                renderLogs(logs);
+            } catch (e) {
+                showPopup('Data Error', 'Failed to load inventory or logs.', 'error');
+            }
+        }
+
+        function renderItems(items) {
+            const container = document.getElementById('items-table-container');
+            container.innerHTML = `
+                <table style="width: 100%; text-align: left; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted);">
+                            <th style="padding: 1rem;">ID</th>
+                            <th style="padding: 1rem;">Name</th>
+                            <th style="padding: 1rem;">Category</th>
+                            <th style="padding: 1rem;">Price</th>
+                            <th style="padding: 1rem;">Stock</th>
+                            <th style="padding: 1rem;">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${items.map(i => `
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="padding: 1rem;">${i.item_id}</td>
+                                <td style="padding: 1rem;">${i.name}</td>
+                                <td style="padding: 1rem;">${i.category}</td>
+                                <td style="padding: 1rem;">Rs ${i.price}</td>
+                                <td style="padding: 1rem;">${i.quantity}</td>
+                                <td style="padding: 1rem;">
+                                    <button class="btn btn-primary" onclick='showEditModal(${JSON.stringify(i)})' style="padding: 0.3rem 0.6rem; margin-right: 0.3rem;">Edit</button>
+                                    <button class="btn btn-outline" onclick="deleteItem(${i.item_id}, '${i.name}')" style="padding: 0.3rem 0.6rem; color: var(--error); border-color: var(--error);">Del</button>
+                                    <div style="margin-top: 0.5rem;">
+                                        <button class="btn btn-primary" onclick="updateStock(${i.item_id}, 1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">+Stock</button>
+                                        <button class="btn btn-outline" onclick="updateStock(${i.item_id}, -1)" style="padding: 0.2rem 0.5rem; font-size: 0.8rem;">-Stock</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function renderLogs(logs) {
+            const container = document.getElementById('logs-table-container');
+            container.innerHTML = `
+                <table style="width: 100%; text-align: left; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid var(--glass-border); color: var(--text-muted);">
+                            <th style="padding: 1rem;">Date</th>
+                            <th style="padding: 1rem;">Time</th>
+                            <th style="padding: 1rem;">Admin Username</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${logs.map(l => `
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="padding: 1rem;">${l.date}</td>
+                                <td style="padding: 1rem;">${l.time}</td>
+                                <td style="padding: 1rem;">${l.username}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function showAddModal() {
+            document.getElementById('add-item-modal').style.display = 'flex';
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        async function submitItem() {
+            const name = document.getElementById('new-name').value;
+            const category = document.getElementById('new-category').value;
+            const price = parseFloat(document.getElementById('new-price').value);
+            const quantity = parseInt(document.getElementById('new-qty').value);
+
+            if (!name || !category || isNaN(price) || isNaN(quantity)) {
+                showPopup('Invalid Input', 'Please fill all fields correctly.', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/add_item', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, category, price, quantity })
+                });
+
+                if (res.ok) {
+                    showPopup('Item Added', `Successfully added '${name}'.`, 'success');
+                    closeModal('add-item-modal');
+                    loadAdminData();
+                    // Clear fields
+                    document.getElementById('new-name').value = '';
+                    document.getElementById('new-category').value = '';
+                    document.getElementById('new-price').value = '';
+                    document.getElementById('new-qty').value = '';
+                } else {
+                    showPopup('Error', 'Failed to add the item.', 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        }
+
+        function showEditModal(item) {
+            document.getElementById('edit-id').value = item.item_id;
+            document.getElementById('edit-name').value = item.name;
+            document.getElementById('edit-category').value = item.category;
+            document.getElementById('edit-price').value = item.price;
+            document.getElementById('edit-qty').value = item.quantity;
+            document.getElementById('edit-item-modal').style.display = 'flex';
+        }
+
+        async function submitEdit() {
+            const itemId = parseInt(document.getElementById('edit-id').value);
+            const name = document.getElementById('edit-name').value;
+            const category = document.getElementById('edit-category').value;
+            const price = parseFloat(document.getElementById('edit-price').value);
+            const quantity = parseInt(document.getElementById('edit-qty').value);
+
+            if (!name || !category || isNaN(price) || isNaN(quantity)) {
+                showPopup('Invalid Input', 'Please fill all fields correctly.', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch('/api/admin/update_item', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_id: itemId, name, category, price, quantity })
+                });
+
+                if (res.ok) {
+                    showPopup('Item Updated', `Successfully updated '${name}'.`, 'success');
+                    closeModal('edit-item-modal');
+                    loadAdminData();
+                } else {
+                    showPopup('Error', 'Failed to update the item.', 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        }
+
+        async function deleteItem(itemId, name) {
+            if (!confirm(`Are you sure you want to delete '${name}'?`)) return;
+
+            try {
+                const res = await fetch('/api/admin/delete_item', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_id: itemId })
+                });
+
+                if (res.ok) {
+                    showPopup('Item Deleted', `Successfully removed '${name}'.`, 'success');
+                    loadAdminData();
+                } else {
+                    showPopup('Error', 'Failed to delete the item.', 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        }
+
+        async function updateStock(itemId, delta) {
+            try {
+                const res = await fetch('/api/admin/update_stock', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ item_id: itemId, delta: delta })
+                });
+
+                if (res.ok) {
+                    loadAdminData();
+                } else {
+                    showPopup('Error', 'Failed to update stock.', 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        }
+
+        function logout() {
+            window.location.href = '/';
+        }
+
+        loadAdminData();
+    </script>
+</body>
+
+</html>

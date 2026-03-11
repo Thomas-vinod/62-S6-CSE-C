@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vending Premium | Refreshment Reimagined</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <header>
+        <div class="logo">🥤 Vending Premium</div>
+        <div class="nav-actions">
+            <button class="btn btn-outline" id="cart-btn">🛒 Cart (0)</button>
+            <button class="btn btn-primary" id="admin-login-btn">🔐 Admin</button>
+        </div>
+    </header>
+
+    <main class="container">
+        <section class="hero animate-fade-in" style="margin-bottom: 3rem; text-align: center;">
+            <h1 style="font-size: 3rem; margin-bottom: 1rem;">Quench Your Thirst</h1>
+            <p style="color: var(--text-muted); font-size: 1.2rem;">Select from our curated list of premium snacks and
+                drinks.</p>
+        </section>
+
+        <div id="items-container" class="items-grid">
+            <!-- Items will be injected here via JavaScript -->
+        </div>
+    </main>
+
+    <!-- Cart Modal -->
+    <div class="modal-overlay" id="cart-modal">
+        <div class="glass-card modal">
+            <h2 style="margin-bottom: 1.5rem;">Your Cart</h2>
+            <div id="cart-items" style="margin-bottom: 2rem;">
+                <!-- Cart items list -->
+            </div>
+
+            <div style="margin-bottom: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--glass-border);">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Payment Method</label>
+                <select id="payment-method" onchange="toggleCardInfo()"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white; cursor: pointer;">
+                    <option value="Cash">Cash</option>
+                    <option value="Card">Credit/Debit Card</option>
+                </select>
+            </div>
+
+            <div id="card-info" style="display: none; margin-bottom: 1.5rem; animate-fade-in;">
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Card Number</label>
+                    <input type="text" id="card-number" placeholder="1234 5678 1234 5678" maxlength="16"
+                        style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                </div>
+                <div style="display: flex; gap: 1rem;">
+                    <div style="flex: 1;">
+                        <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Expiry</label>
+                        <input type="text" placeholder="MM/YY"
+                            style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">CVV</label>
+                        <input type="password" placeholder="***" maxlength="3"
+                            style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+                    </div>
+                </div>
+            </div>
+
+            <div
+                style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--glass-border); padding-top: 1rem;">
+                <div style="font-size: 1.2rem; font-weight: 700;">Total: Rs <span id="cart-total">0.00</span></div>
+                <div>
+                    <button class="btn btn-outline" onclick="closeModal('cart-modal')">Close</button>
+                    <button class="btn btn-primary" id="checkout-btn">Checkout</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Login Modal -->
+    <div class="modal-overlay" id="admin-modal">
+        <div class="glass-card modal">
+            <h2 style="margin-bottom: 1.5rem;">Admin Authorization</h2>
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Username</label>
+                <input type="text" id="admin-user"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="margin-bottom: 1.5rem;">
+                <label style="display: block; margin-bottom: 0.5rem; color: var(--text-muted);">Password</label>
+                <input type="password" id="admin-pass"
+                    style="width: 100%; padding: 0.8rem; background: rgba(0,0,0,0.2); border: 1px solid var(--glass-border); border-radius: 8px; color: white;">
+            </div>
+            <div style="text-align: right;">
+                <button class="btn btn-outline" onclick="closeModal('admin-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="attemptLogin()">Login</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Popup -->
+    <div class="modal-overlay" id="popup-modal">
+        <div class="glass-card modal animate-pop-in popup-modal" id="popup-content">
+            <div class="popup-header" id="popup-title"></div>
+            <div class="popup-body" id="popup-message"></div>
+            <div style="text-align: right;">
+                <button class="btn btn-primary" onclick="closeModal('popup-modal')">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cart = [];
+        let itemsData = [];
+
+        async function fetchItems() {
+            try {
+                const res = await fetch('/api/items?available=true');
+                itemsData = await res.json();
+                renderItems();
+            } catch (e) {
+                showPopup('Execution Error', 'Failed to connect to the server.', 'error');
+            }
+        }
+
+        function showPopup(title, message, type = 'success') {
+            const modal = document.getElementById('popup-modal');
+            const content = document.getElementById('popup-content');
+            const titleEl = document.getElementById('popup-title');
+            const messageEl = document.getElementById('popup-message');
+
+            titleEl.innerText = title;
+            messageEl.innerText = message;
+
+            content.className = `glass-card modal animate-pop-in popup-modal popup-${type}`;
+            modal.style.display = 'flex';
+        }
+
+        function renderItems() {
+            const container = document.getElementById('items-container');
+            container.innerHTML = itemsData.map(item => `
+                <div class="item-card animate-fade-in" onclick="addToCart(${item.item_id})">
+                    <div class="item-category">${item.category}</div>
+                    <div class="item-name">${item.name}</div>
+                    <div class="item-price">Rs ${item.price.toFixed(2)}</div>
+                    <div class="item-stock">Stock: ${item.quantity}</div>
+                </div>
+            `).join('');
+        }
+
+        function addToCart(itemId) {
+            const item = itemsData.find(i => i.item_id === itemId);
+            const cartItem = cart.find(i => i.item_id === itemId);
+
+            if (cartItem) {
+                if (cartItem.qty < item.quantity) {
+                    cartItem.qty++;
+                } else {
+                    showPopup('Out of Stock', `Sorry, we only have ${item.quantity} of ${item.name} available.`, 'error');
+                    return;
+                }
+            } else {
+                cart.push({ ...item, qty: 1 });
+            }
+            updateCartUI();
+        }
+
+        function updateCartUI() {
+            document.getElementById('cart-btn').innerText = `🛒 Cart (${cart.reduce((a, b) => a + b.qty, 0)})`;
+            renderCartItems();
+        }
+
+        function renderCartItems() {
+            const container = document.getElementById('cart-items');
+            if (cart.length === 0) {
+                container.innerHTML = '<p style="color: var(--text-muted);">Your cart is empty.</p>';
+                document.getElementById('cart-total').innerText = '0.00';
+                return;
+            }
+
+            container.innerHTML = cart.map(item => `
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.8rem;">
+                    <span>${item.name} x ${item.qty}</span>
+                    <span>Rs ${(item.price * item.qty).toFixed(2)}</span>
+                </div>
+            `).join('');
+
+            const total = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+            document.getElementById('cart-total').innerText = total.toFixed(2);
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).style.display = 'none';
+        }
+
+        function toggleCardInfo() {
+            const method = document.getElementById('payment-method').value;
+            document.getElementById('card-info').style.display = method === 'Card' ? 'block' : 'none';
+        }
+
+        document.getElementById('cart-btn').onclick = () => {
+            document.getElementById('cart-modal').style.display = 'flex';
+        };
+
+        document.getElementById('admin-login-btn').onclick = () => {
+            document.getElementById('admin-modal').style.display = 'flex';
+        };
+
+        document.getElementById('checkout-btn').onclick = async () => {
+            const method = document.getElementById('payment-method').value;
+
+            if (method === 'Card') {
+                const cardNo = document.getElementById('card-number').value;
+                if (!cardNo || cardNo.length !== 16 || isNaN(cardNo)) {
+                    showPopup('Invalid Card', 'Please enter a valid 16-digit card number.', 'error');
+                    return;
+                }
+            }
+
+            try {
+                const res = await fetch('/api/purchase', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        cart: cart.map(i => ({ item_id: i.item_id, qty: i.qty })),
+                        payment_method: method
+                    })
+                });
+                const result = await res.json();
+                if (result.success) {
+                    showPopup('Purchase Successful', `Thank you! Total Amount: Rs ${result.total.toFixed(2)}`, 'success');
+                    cart = [];
+                    updateCartUI();
+                    closeModal('cart-modal');
+                    fetchItems();
+                } else {
+                    showPopup('Purchase Failed', result.message, 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        };
+
+        async function attemptLogin() {
+            const username = document.getElementById('admin-user').value;
+            const pass = document.getElementById('admin-pass').value;
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password: pass })
+                });
+                if (res.ok) {
+                    window.location.href = '/admin';
+                } else {
+                    showPopup('Login Failed', 'Invalid administrator credentials.', 'error');
+                }
+            } catch (e) {
+                showPopup('Connection Error', 'Failed to reach the server.', 'error');
+            }
+        }
+
+        fetchItems();
+    </script>
+</body>
+
+</html>
